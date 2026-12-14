@@ -1,0 +1,2 @@
+flake8>=7.0
+unittest-xml-reporting>=3.2
