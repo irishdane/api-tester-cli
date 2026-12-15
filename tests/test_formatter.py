@@ -4,7 +4,7 @@ import unittest
 from rich.console import Console
 
 from api_tester.client import ApiResponse
-from api_tester.formatter import MAX_TEXT_CHARS, render_result
+from api_tester.formatter import MAX_TEXT_CHARS, format_size, render_result
 from api_tester.parsers import parse_body
 from api_tester.validator import validate
 
@@ -21,6 +21,16 @@ def render(show_headers=True, **changes):
     return output.getvalue()
 
 
+class TestFormatSize(unittest.TestCase):
+    def test_small_sizes_stay_in_bytes(self):
+        self.assertEqual(format_size(0), "0 bytes")
+        self.assertEqual(format_size(1023), "1023 bytes")
+
+    def test_larger_sizes_use_kb(self):
+        self.assertEqual(format_size(1024), "1.0 KB")
+        self.assertEqual(format_size(1536), "1.5 KB")
+
+
 class TestRenderResult(unittest.TestCase):
     def test_shows_verdict_status_and_body(self):
         text = render()
@@ -34,6 +44,9 @@ class TestRenderResult(unittest.TestCase):
         text = render(ok=False, status_code=None, body="", error="Could not connect")
         self.assertIn("Could not connect", text)
         self.assertNotIn("Body (", text)
+
+    def test_summary_shows_size_in_kb(self):
+        self.assertIn("2.0 KB", render(headers={"Content-Type": "text/plain"}, body="a" * 2048))
 
     def test_empty_body(self):
         self.assertIn("(empty body)", render(status_code=204, body=""))
