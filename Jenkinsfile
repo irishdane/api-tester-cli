@@ -9,6 +9,20 @@ def venvPython() {
     return isUnix() ? '.venv/bin/python' : '.venv\\Scripts\\python.exe'
 }
 
+def notifyWebex(String status) {
+    // A Webex problem must never change the build result
+    try {
+        withCredentials([
+            string(credentialsId: 'webex-token', variable: 'WEBEX_TOKEN'),
+            string(credentialsId: 'webex-room-id', variable: 'WEBEX_ROOM_ID')
+        ]) {
+            run("${venvPython()} ci/notify_webex.py ${status}")
+        }
+    } catch (err) {
+        echo "Webex message not sent: ${err.message}"
+    }
+}
+
 pipeline {
     agent any
 
@@ -28,7 +42,8 @@ pipeline {
         stage('Set up Python') {
             steps {
                 script {
-                    run(isUnix() ? 'python3 -m venv .venv' : 'py -m venv .venv')
+                    // Set PYTHON_EXE in Jenkins if the default command is not found
+                    run("${env.PYTHON_EXE ?: (isUnix() ? 'python3' : 'py')} -m venv .venv")
                     run("${venvPython()} -m pip install --upgrade pip")
                     run("${venvPython()} -m pip install -r requirements.txt -r requirements-dev.txt")
                 }
@@ -37,7 +52,7 @@ pipeline {
 
         stage('Lint') {
             steps {
-                script { run("${venvPython()} -m flake8 api_tester tests") }
+                script { run("${venvPython()} -m flake8 api_tester ci tests") }
             }
         }
 
@@ -53,6 +68,15 @@ pipeline {
                 script { run("${venvPython()} -m api_tester --version") }
             }
         }
+
+        stage('Endpoint tests') {
+            steps {
+                // Uses a live API, so an outage marks this stage unstable without failing the build
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    script { run("${venvPython()} -m api_tester --suite examples/demo_suite.json") }
+                }
+            }
+        }
     }
 
     post {
@@ -60,10 +84,12 @@ pipeline {
             junit allowEmptyResults: true, testResults: 'test-reports/*.xml'
         }
         success {
-            echo "Build #${env.BUILD_NUMBER} passed: all tests green."
+            echo "Build #${env.BUILD_NUMBER} passed: unit tests are green."
+            script { notifyWebex('SUCCESS') }
         }
         failure {
             echo "Build #${env.BUILD_NUMBER} failed: check the Lint / Unit tests stage output."
+            script { notifyWebex('FAILURE') }
         }
     }
 }
