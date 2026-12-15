@@ -122,6 +122,8 @@ api_tester/
   validator.py  # PASS / WARN / FAIL rules                          (QA & Testing Engineer)
 examples/       # sample test files
 tests/          # unittest suite (all HTTP calls mocked)            (QA & Testing Engineer)
+ci/             # Webex build message
+docs/           # Jenkins and Webex setup guide
 Jenkinsfile     # CI pipeline                                       (Scrum Leader / DevOps)
 ```
 
@@ -130,21 +132,17 @@ Jenkinsfile     # CI pipeline                                       (Scrum Leade
 ```bash
 pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
-python -m flake8 api_tester tests
+python -m flake8 api_tester ci tests
 ```
 
 The tests mock every HTTP call, so they run offline in about a second.
 
 ## CI/CD with Jenkins
 
-1. Install Jenkins, along with the **Git**, **GitHub**, **Pipeline** and **JUnit** plugins.
-2. Create a **Pipeline** job and choose *Pipeline script from SCM*. Point it at this repository and set the script path to `Jenkinsfile`.
-3. In the job settings, tick **GitHub hook trigger for GITScm polling**.
-4. In GitHub, go to **Settings → Webhooks → Add webhook**:
-   - Payload URL: `https://<your-jenkins-url>/github-webhook/`
-   - Content type: `application/json`, and choose the *Just the push event* option
-   - If Jenkins runs on your laptop, expose it with a tunnel such as `ngrok http 8080` and use the ngrok URL.
-5. Push a commit. Jenkins then runs these stages: **Checkout → Set up Python → Lint → Unit tests → Smoke test**, and publishes the test report.
+Jenkins runs these stages on every push to `develop`: **Checkout → Set up Python → Lint → Unit tests → Smoke test →
+Endpoint tests**. It publishes the test report and can post the result and committer's name to a Webex room.
+
+See [docs/JENKINS.md](docs/JENKINS.md) for the setup steps.
 
 ## Team workflow
 
