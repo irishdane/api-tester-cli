@@ -58,6 +58,8 @@ pipeline {
 
         stage('Unit tests') {
             steps {
+                // Remove reports from earlier builds so only this build's tests are counted
+                dir('test-reports') { deleteDir() }
                 script { run("${venvPython()} -m xmlrunner discover -s tests -t . -o test-reports -v") }
             }
         }
