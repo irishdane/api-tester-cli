@@ -16,6 +16,7 @@ from rich.text import Text
 from .client import ApiResponse
 from .history import mask_url
 from .parsers import EMPTY, JSON, XML, ParsedBody
+from .suite import CheckOutcome, Suite
 from .validator import FAIL, PASS, WARN, ValidationResult
 
 VERDICT_STYLE = {PASS: "bold white on green", WARN: "bold black on yellow", FAIL: "bold white on red"}
@@ -80,6 +81,35 @@ def body_renderable(parsed: ParsedBody):
     if len(text) > MAX_TEXT_CHARS:
         text = text[:MAX_TEXT_CHARS] + f"\n... ({len(text) - MAX_TEXT_CHARS:,} more characters not shown)"
     return Text(text)
+
+
+def suite_table(suite: Suite, outcomes: List[CheckOutcome]) -> Table:
+    table = Table(title=Text(suite.name), box=box.ROUNDED, expand=True)
+    table.add_column("Test", style="bold", overflow="fold", ratio=2)
+    table.add_column("Request", style="cyan", overflow="fold", ratio=3)
+    table.add_column("Got", justify="right")
+    table.add_column("ms", justify="right")
+    table.add_column("Result")
+    table.add_column("Reason", overflow="fold", ratio=3)
+    for outcome in outcomes:
+        response = outcome.response
+        verdict = PASS if outcome.passed else FAIL
+        table.add_row(
+            Text(outcome.check.name),
+            Text(f"{outcome.check.method} {mask_url(outcome.check.url)}"),
+            str(response.status_code) if response and response.status_code else "-",
+            f"{response.elapsed_ms:.0f}" if response else "-",
+            Text(f" {verdict} ", style=VERDICT_STYLE[verdict]),
+            Text(outcome.message),
+        )
+    return table
+
+
+def render_suite(console: Console, suite: Suite, outcomes: List[CheckOutcome]) -> None:
+    console.print(suite_table(suite, outcomes))
+    failed = sum(not outcome.passed for outcome in outcomes)
+    color = "red" if failed else "green"
+    console.print(f"[bold {color}]{len(outcomes) - failed} passed, {failed} failed[/]")
 
 
 def render_result(

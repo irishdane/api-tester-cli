@@ -1,0 +1,9 @@
+{
+  "name": "Failure demo (two tests fail on purpose)",
+  "base_url": "https://jsonplaceholder.typicode.com",
+  "tests": [
+    {"name": "Correct status", "path": "/posts/1", "expect": {"status": 200}},
+    {"name": "Wrong status", "path": "/posts/1", "expect": {"status": 404}},
+    {"name": "Missing field", "path": "/users/1", "expect": {"has": ["birthday"]}}
+  ]
+}

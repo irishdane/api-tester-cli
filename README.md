@@ -11,7 +11,8 @@ IT26210 (DEVASC) final project.
 - **Response parsing:** JSON, XML and text, chosen from `Content-Type`. Mislabelled bodies are detected, and XML is parsed safely with `defusedxml`
 - **Validation:** each response gets a PASS, WARN or FAIL verdict based on the status code class, response time, body validity and network errors (timeout, SSL, DNS)
 - **Colored output:** built with [`rich`](https://rich.readthedocs.io/): a summary table, a checks panel, a headers table and a syntax-highlighted body
-- **Two modes:** an interactive menu, or a single command (useful in scripts, which can read the exit code)
+- **Three modes:** an interactive menu, a single command, or a file of endpoint tests
+- **Endpoint test mode:** checks real endpoints against expected results, run as Python unit tests
 - **History:** the last 50 requests are saved, and any response can be exported to `.json`
 - **Testing and CI:** a `unittest` suite with mocked HTTP calls, and a Jenkins pipeline triggered by a GitHub webhook
 
@@ -37,7 +38,7 @@ python -m api_tester
 ```
 
 ```
-1 Send a request   2 Sample endpoints   3 History   4 Export last response   0 Exit
+1 Send a request   2 Sample endpoints   3 History   4 Export last response   5 Run a test file   0 Exit
 ```
 
 ### Single command
@@ -64,16 +65,49 @@ $env:API_TESTER_TOKEN_HOST="api.github.com"
 python -m api_tester GET https://api.github.com/user
 ```
 
+### Endpoint test mode
+
+```bash
+python -m api_tester --suite examples/demo_suite.json      # all tests pass
+python -m api_tester --suite examples/failing_suite.json   # two tests fail on purpose
+```
+
+Each test needs a `path` (added to `base_url`) or a full `url`, and at least one expected result:
+
+```json
+{
+  "name": "My API checks",
+  "base_url": "https://jsonplaceholder.typicode.com",
+  "tests": [
+    {"name": "Get a user", "path": "/users/1", "expect": {"status": 200, "has": ["address.city"], "equals": {"id": 1}}}
+  ]
+}
+```
+
+| `expect` key | Checks that |
+| --- | --- |
+| `status` | the status code matches |
+| `format` | the body is `json`, `xml`, `text` or `empty` |
+| `max_ms` | the response is not slower than this |
+| `has` | these JSON fields exist (dots go deeper, e.g. `address.city`) |
+| `equals` | these JSON fields have exact values |
+
+Tests can also set `method`, `headers` and `body`. Write a secret header as `"Bearer ${MY_TOKEN}"` to read it from an
+environment variable. Only run test files you trust, because they choose where requests are sent.
+
+### Options
+
 | Option | Meaning |
 | --- | --- |
 | `-H "Key: Value"` | Add a header (you can repeat it) |
 | `-d '{"a": 1}'` | Send a JSON body |
 | `--token TOKEN` | Bearer token (or set `API_TESTER_TOKEN` and `API_TESTER_TOKEN_HOST`) |
+| `--suite FILE` | Run the endpoint tests in a JSON file |
 | `--timeout N` | Timeout in seconds (default 10) |
 | `--insecure` | Skip SSL verification (lab use only) |
 | `--no-headers` | Hide the response headers table |
 
-Exit codes: `0` means PASS or WARN, `1` means FAIL, `2` means bad arguments.
+Exit codes: `0` means PASS or WARN, `1` means FAIL or a failed test, `2` means bad arguments or a bad test file.
 
 ## Project structure
 
@@ -84,7 +118,9 @@ api_tester/
   parsers.py    # JSON / XML / text parsing                         (Parsing & UI Developer)
   formatter.py  # rich tables, colors, syntax highlighting          (Parsing & UI Developer)
   history.py    # history file, token masking, export               (Parsing & UI Developer)
+  suite.py      # runs a file of endpoint tests as unit tests
   validator.py  # PASS / WARN / FAIL rules                          (QA & Testing Engineer)
+examples/       # sample test files
 tests/          # unittest suite (all HTTP calls mocked)            (QA & Testing Engineer)
 Jenkinsfile     # CI pipeline                                       (Scrum Leader / DevOps)
 ```

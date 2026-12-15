@@ -2,9 +2,10 @@
 
 Owner: Lead Python Developer.
 
-Two ways to run it:
+Three ways to run it:
     python -m api_tester                       # interactive menu
     python -m api_tester GET https://...       # one request, then exit
+    python -m api_tester --suite tests.json    # run a file of endpoint tests
 """
 
 import argparse
@@ -23,9 +24,10 @@ from rich.table import Table
 
 from . import __version__
 from .client import DEFAULT_TIMEOUT, SUPPORTED_METHODS, ApiResponse, check_url, send_request
-from .formatter import render_result
+from .formatter import render_result, render_suite
 from .history import DEFAULT_HISTORY_FILE, export_response, load_history, mask_url, save_entry
 from .parsers import parse_body
+from .suite import SuiteError, load_suite, run_suite
 from .validator import FAIL, ValidationResult, validate
 
 BODY_METHODS = ("POST", "PUT", "PATCH")
@@ -110,6 +112,19 @@ def run_request(
     except OSError as exc:
         console.print(f"[yellow]Could not save history: {escape(str(exc))}[/yellow]")
     return response, validation
+
+
+def run_suite_file(console: Console, path: str, timeout: float = DEFAULT_TIMEOUT, verify_ssl: bool = True) -> int:
+    """Run a file of endpoint tests. Returns 0 if all pass, 1 if any fail, 2 if the file is not usable."""
+    try:
+        suite = load_suite(path)
+    except SuiteError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        return 2
+    with console.status(f"Running {len(suite.checks)} tests ..."):
+        outcomes = run_suite(suite, timeout=timeout, verify_ssl=verify_ssl)
+    render_suite(console, suite, outcomes)
+    return 0 if all(outcome.passed for outcome in outcomes) else 1
 
 
 # ---------- interactive mode ----------
@@ -199,9 +214,9 @@ def interactive(console: Console, args: argparse.Namespace) -> int:
     while True:
         console.print(
             "\n[bold]1[/] Send a request   [bold]2[/] Sample endpoints   [bold]3[/] History   "
-            "[bold]4[/] Export last response   [bold]0[/] Exit"
+            "[bold]4[/] Export last response   [bold]5[/] Run a test file   [bold]0[/] Exit"
         )
-        choice = Prompt.ask("Choose", choices=["1", "2", "3", "4", "0"], default="1")
+        choice = Prompt.ask("Choose", choices=["1", "2", "3", "4", "5", "0"], default="1")
 
         if choice == "0":
             console.print("Goodbye!")
@@ -220,6 +235,9 @@ def interactive(console: Console, args: argparse.Namespace) -> int:
                 console.print(f"[green]Saved to {escape(os.path.abspath(path))}[/green]")
             except OSError as exc:
                 console.print(f"[red]Could not save: {escape(str(exc))}[/red]")
+        elif choice == "5":
+            path = Prompt.ask("Test file", default=os.path.join("examples", "demo_suite.json"))
+            run_suite_file(console, path, timeout=args.timeout, verify_ssl=not args.insecure)
         elif choice == "1":
             method = ask_method(console)
             url = ask_url(console)
@@ -247,6 +265,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-H", "--header", action="append", default=[], help="Header as 'Key: Value' (repeatable)")
     parser.add_argument("-d", "--data", help="JSON request body")
     parser.add_argument("--token", help=f"Bearer token (or set {TOKEN_ENV_VAR} and {TOKEN_HOST_ENV_VAR})")
+    parser.add_argument("--suite", metavar="FILE", help="Run the endpoint tests in a JSON file")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="Timeout in seconds (default 10)")
     parser.add_argument("--insecure", action="store_true", help="Skip SSL certificate verification (lab use only)")
     parser.add_argument("--no-headers", action="store_true", help="Hide the response headers table")
@@ -269,6 +288,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     method, url = resolve_method_url(args.method, args.url)
 
     try:
+        if args.suite:
+            if method:
+                parser.error("use either --suite or a single request, not both")
+            return run_suite_file(console, args.suite, timeout=args.timeout, verify_ssl=not args.insecure)
         if not method:
             return interactive(console, args)
         if not url:
