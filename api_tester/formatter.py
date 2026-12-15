@@ -31,10 +31,12 @@ MAX_TEXT_CHARS = 5000
 
 
 def format_size(num_bytes: int) -> str:
-    """Show small sizes in bytes and larger ones in KB."""
+    """Show a size in bytes, KB or MB, whichever is easiest to read."""
     if num_bytes < 1024:
         return f"{num_bytes} bytes"
-    return f"{num_bytes / 1024:,.1f} KB"
+    if num_bytes < 1024 * 1024:
+        return f"{num_bytes / 1024:,.1f} KB"
+    return f"{num_bytes / (1024 * 1024):,.1f} MB"
 
 
 def status_text(response: ApiResponse, validation: ValidationResult) -> Text:

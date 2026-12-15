@@ -30,6 +30,10 @@ class TestFormatSize(unittest.TestCase):
         self.assertEqual(format_size(1024), "1.0 KB")
         self.assertEqual(format_size(1536), "1.5 KB")
 
+    def test_very_large_sizes_use_mb(self):
+        self.assertEqual(format_size(1024 * 1024), "1.0 MB")
+        self.assertEqual(format_size(2 * 1024 * 1024), "2.0 MB")
+
 
 class TestRenderResult(unittest.TestCase):
     def test_shows_verdict_status_and_body(self):
