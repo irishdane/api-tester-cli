@@ -2,7 +2,7 @@ import unittest
 
 from api_tester.client import ApiResponse
 from api_tester.parsers import parse_body
-from api_tester.validator import FAIL, PASS, WARN, classify_status, validate
+from api_tester.validator import FAIL, PASS, SLOW_RESPONSE_MS, WARN, classify_status, validate
 
 
 def make_response(status=200, body='{"ok": true}', ctype="application/json", ms=100.0,
@@ -43,6 +43,10 @@ class TestValidate(unittest.TestCase):
         result = self.check(make_response(ms=3500))
         self.assertEqual(result.verdict, WARN)
         self.assertTrue(any("Slow" in m for m in result.messages))
+
+    def test_slow_limit_is_exact(self):
+        self.assertEqual(self.check(make_response(ms=SLOW_RESPONSE_MS)).verdict, PASS)
+        self.assertEqual(self.check(make_response(ms=SLOW_RESPONSE_MS + 1)).verdict, WARN)
 
     def test_invalid_json_body_fails(self):
         self.assertEqual(self.check(make_response(body="{broken")).verdict, FAIL)
