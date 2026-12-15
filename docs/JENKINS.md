@@ -16,7 +16,7 @@ Git and Python 3.9 or later must also be installed on the same computer.
 
 ## 2. Create the job
 
-1. **New Item > Pipeline**, named `api-tester-cli`.
+1. **New Item > Pipeline**, named `api-cli-tester`.
 2. Tick **GitHub hook trigger for GITScm polling**.
 3. Under **Pipeline**, choose **Pipeline script from SCM > Git**.
 4. Repository URL: `https://github.com/irishdane/api-tester-cli.git`
