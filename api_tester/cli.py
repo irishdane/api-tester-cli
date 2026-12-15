@@ -12,9 +12,11 @@ import json
 import os
 import sys
 from typing import Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 from rich import box
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.table import Table
@@ -22,12 +24,13 @@ from rich.table import Table
 from . import __version__
 from .client import DEFAULT_TIMEOUT, SUPPORTED_METHODS, ApiResponse, check_url, send_request
 from .formatter import render_result
-from .history import DEFAULT_HISTORY_FILE, export_response, load_history, save_entry
+from .history import DEFAULT_HISTORY_FILE, export_response, load_history, mask_url, save_entry
 from .parsers import parse_body
 from .validator import FAIL, ValidationResult, validate
 
 BODY_METHODS = ("POST", "PUT", "PATCH")
 TOKEN_ENV_VAR = "API_TESTER_TOKEN"
+TOKEN_HOST_ENV_VAR = "API_TESTER_TOKEN_HOST"
 
 SAMPLE_ENDPOINTS = [
     ("GET", "https://jsonplaceholder.typicode.com/posts/1", "JSON, success"),
@@ -71,6 +74,20 @@ def build_headers(header_lines: List[str], token: Optional[str]) -> Dict[str, st
     return headers
 
 
+def env_token(url: str) -> Optional[str]:
+    """Return the saved token only for HTTPS requests to the host it belongs to."""
+    token = os.environ.get(TOKEN_ENV_VAR)
+    allowed_host = os.environ.get(TOKEN_HOST_ENV_VAR, "").strip().lower()
+    if not token or not allowed_host:
+        return None
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return None
+    return token if parts.scheme.lower() == "https" and host == allowed_host else None
+
+
 def run_request(
     console: Console,
     method: str,
@@ -83,7 +100,7 @@ def run_request(
     show_headers: bool = True,
 ) -> Tuple[ApiResponse, ValidationResult]:
     """Send -> parse -> validate -> display -> save. Returns the response and its verdict."""
-    with console.status(f"Sending {method} {url} ..."):
+    with console.status(f"Sending {method} {escape(mask_url(url))} ..."):
         response = send_request(method, url, headers=headers, json_body=body, timeout=timeout, verify_ssl=verify_ssl)
     parsed = parse_body(response.body, response.content_type) if response.ok else None
     validation = validate(response, parsed)
@@ -91,7 +108,7 @@ def run_request(
     try:
         save_entry(response, headers, validation.verdict, path=history_path)
     except OSError as exc:
-        console.print(f"[yellow]Could not save history: {exc}[/yellow]")
+        console.print(f"[yellow]Could not save history: {escape(str(exc))}[/yellow]")
     return response, validation
 
 
@@ -125,7 +142,7 @@ def ask_headers(console: Console) -> List[str]:
             parse_header(line)
             lines.append(line)
         except ValueError as exc:
-            console.print(f"[red]{exc}[/red]")
+            console.print(f"[red]{escape(str(exc))}[/red]")
 
 
 def ask_body(console: Console):
@@ -135,7 +152,7 @@ def ask_body(console: Console):
         try:
             return parse_json_body(text)
         except ValueError as exc:
-            console.print(f"[red]Invalid JSON: {exc}[/red]")
+            console.print(f"[red]Invalid JSON: {escape(str(exc))}[/red]")
 
 
 def show_samples(console: Console) -> None:
@@ -163,7 +180,7 @@ def show_history(console: Console, path: str) -> None:
         table.add_row(
             e.get("time", ""),
             e.get("method", ""),
-            e.get("url", ""),
+            escape(e.get("url", "")),
             str(e.get("status") or "-"),
             str(e.get("elapsed_ms", "")),
             f"[{colors.get(verdict, 'white')}]{verdict}[/]",
@@ -178,7 +195,6 @@ def interactive(console: Console, args: argparse.Namespace) -> int:
         border_style="cyan",
     ))
     last_response: Optional[ApiResponse] = None
-    token = args.token or os.environ.get(TOKEN_ENV_VAR)
 
     while True:
         console.print(
@@ -201,16 +217,16 @@ def interactive(console: Console, args: argparse.Namespace) -> int:
             path = Prompt.ask("Save to", default="response.json")
             try:
                 export_response(last_response, path)
-                console.print(f"[green]Saved to {os.path.abspath(path)}[/green]")
+                console.print(f"[green]Saved to {escape(os.path.abspath(path))}[/green]")
             except OSError as exc:
-                console.print(f"[red]Could not save: {exc}[/red]")
+                console.print(f"[red]Could not save: {escape(str(exc))}[/red]")
         elif choice == "1":
             method = ask_method(console)
             url = ask_url(console)
             header_lines = ask_headers(console)
             req_token = Prompt.ask(
                 "Bearer token [dim](Enter to skip)[/dim]", password=True, default="", show_default=False
-            ) or token
+            ) or args.token or env_token(url)
             body = ask_body(console) if method in BODY_METHODS else None
             headers = build_headers(header_lines, req_token)
             last_response, _ = run_request(
@@ -230,7 +246,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("url", nargs="?", help="Endpoint URL, e.g. https://jsonplaceholder.typicode.com/posts/1")
     parser.add_argument("-H", "--header", action="append", default=[], help="Header as 'Key: Value' (repeatable)")
     parser.add_argument("-d", "--data", help="JSON request body")
-    parser.add_argument("--token", help=f"Bearer token (or set the {TOKEN_ENV_VAR} environment variable)")
+    parser.add_argument("--token", help=f"Bearer token (or set {TOKEN_ENV_VAR} and {TOKEN_HOST_ENV_VAR})")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="Timeout in seconds (default 10)")
     parser.add_argument("--insecure", action="store_true", help="Skip SSL certificate verification (lab use only)")
     parser.add_argument("--no-headers", action="store_true", help="Hide the response headers table")
@@ -258,7 +274,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not url:
             parser.error("a URL is required, e.g. api-tester GET https://httpbin.org/get")
         try:
-            headers = build_headers(args.header, args.token or os.environ.get(TOKEN_ENV_VAR))
+            headers = build_headers(args.header, args.token or env_token(url))
             body = parse_json_body(args.data)
         except ValueError as exc:
             parser.error(str(exc))

@@ -14,6 +14,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .client import ApiResponse
+from .history import mask_url
 from .parsers import EMPTY, JSON, XML, ParsedBody
 from .validator import FAIL, PASS, WARN, ValidationResult
 
@@ -40,12 +41,12 @@ def summary_table(response: ApiResponse, parsed: Optional[ParsedBody], validatio
     table.add_column("Field", style="bold cyan", width=14, no_wrap=True)
     table.add_column("Value", overflow="fold", ratio=1)
     table.add_row("Verdict", Text(f" {validation.verdict} ", style=VERDICT_STYLE[validation.verdict]))
-    table.add_row("Request", f"{response.method} {response.url}")
+    table.add_row("Request", Text(f"{response.method} {mask_url(response.url)}"))
     table.add_row("Status", status_text(response, validation))
     table.add_row("Time", f"{response.elapsed_ms:.1f} ms")
     if response.ok:
         table.add_row("Size", f"{response.size_bytes:,} bytes")
-        table.add_row("Content-Type", response.content_type or "(none)")
+        table.add_row("Content-Type", Text(response.content_type or "(none)"))
         table.add_row("Body format", parsed.kind.upper() if parsed else "-")
     return table
 
@@ -55,7 +56,8 @@ def headers_table(response: ApiResponse) -> Table:
     table.add_column("Header", style="magenta", no_wrap=True)
     table.add_column("Value", overflow="fold")
     for key in sorted(response.headers, key=str.lower):
-        table.add_row(key, str(response.headers[key]))
+        # Text() prints server values as they are; plain strings would be read as rich markup
+        table.add_row(Text(key), Text(str(response.headers[key])))
     return table
 
 

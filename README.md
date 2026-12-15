@@ -58,7 +58,9 @@ python -m api_tester GET https://httpbin.org/delay/15 --timeout 3
 python -m api_tester GET https://expired.badssl.com/
 
 # Authenticated request (keep the token out of your shell history)
-set API_TESTER_TOKEN=ghp_xxx        # Windows (PowerShell: $env:API_TESTER_TOKEN="ghp_xxx")
+# PowerShell. The token is only sent over HTTPS to the host you name.
+$env:API_TESTER_TOKEN="<your-token>"
+$env:API_TESTER_TOKEN_HOST="api.github.com"
 python -m api_tester GET https://api.github.com/user
 ```
 
@@ -66,7 +68,7 @@ python -m api_tester GET https://api.github.com/user
 | --- | --- |
 | `-H "Key: Value"` | Add a header (you can repeat it) |
 | `-d '{"a": 1}'` | Send a JSON body |
-| `--token TOKEN` | Bearer token (or set `API_TESTER_TOKEN`) |
+| `--token TOKEN` | Bearer token (or set `API_TESTER_TOKEN` and `API_TESTER_TOKEN_HOST`) |
 | `--timeout N` | Timeout in seconds (default 10) |
 | `--insecure` | Skip SSL verification (lab use only) |
 | `--no-headers` | Hide the response headers table |
@@ -125,4 +127,4 @@ The tests mock every HTTP call, so they run offline in about a second.
 
 ## Limitations
 
-The tool supports REST/HTTP only (no GraphQL, SOAP or WebSockets). It sends one request at a time, so it can't be used for load testing. OAuth 2.0 flows are not supported. The history file is stored unencrypted, although tokens in it are masked.
+The tool supports REST/HTTP only (no GraphQL, SOAP or WebSockets). It sends one request at a time, so it can't be used for load testing. OAuth 2.0 flows are not supported. The history file is stored unencrypted, although known secret headers and URL parameters in it are masked. Response bodies are exported as they are.
