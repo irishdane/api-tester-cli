@@ -21,8 +21,8 @@ IT26210 (DEVASC) final project.
 Requires Python 3.9 or later.
 
 ```bash
-git clone https://github.com/<your-org>/<your-repo>.git
-cd <your-repo>
+git clone https://github.com/irishdane/api-tester-cli.git
+cd api-tester-cli
 python -m venv .venv
 # Windows:  .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
@@ -147,17 +147,17 @@ See [docs/JENKINS.md](docs/JENKINS.md) for the setup steps.
 ## Team workflow
 
 - **Branches:** `main` (release), `develop` (integration) and `feature/<story-id>-<name>`
-- **Pull requests:** every PR into `develop` needs 1 approving review and a green Jenkins build
+- **Pull requests:** changes go into `develop` through pull requests, and `main` requires 1 approving review
 - **Board:** user stories are tracked on GitHub Projects (Backlog → To Do → In Progress → In Review → Done)
 
 ## Team
 
 | Member | Role |
 | --- | --- |
-| [Member 1] | Scrum Leader / DevOps (Jenkins CI/CD) |
-| [Member 2] | Recorder / QA and Testing Engineer |
-| [Member 3] | Lead Python Developer |
-| [Member 4] | Parsing and UI Developer |
+| Carmrose | Scrum Leader / DevOps (Jenkins CI/CD) |
+| Alexa | Recorder / QA and Testing Engineer |
+| Laia | Lead Python Developer |
+| Irishdane | Parsing and UI Developer |
 
 ## Limitations
 
