@@ -25,19 +25,18 @@ Git and Python 3.9 or later must also be installed on the same computer.
 
 ## 3. Connect GitHub
 
-GitHub cannot reach `localhost`, so use a tunnel such as ngrok while you demo:
+GitHub cannot reach `localhost`. The GitHub CLI can receive push events and pass them to Jenkins, so Jenkins stays private:
 
 ```
-ngrok http 8080
+gh extension install cli/gh-webhook
+gh webhook forward --repo=irishdane/api-tester-cli --events=push --url=http://localhost:8080/github-webhook/
 ```
 
-In the GitHub repo, go to **Settings > Webhooks > Add webhook**:
+Sign in with `gh auth login` first, using an account with admin access to the repo. Keep the last slash in the URL.
+Leave the command running during the demo. It creates a temporary webhook and stops forwarding when you press Ctrl+C.
 
-- Payload URL: `https://<your-ngrok-address>/github-webhook/` (keep the last slash)
-- Content type: `application/json`
-- Events: **Just the push event**
-
-The tunnel makes your Jenkins login page public. Close it when you are done.
+This method is meant for testing. A permanent server would use **Settings > Webhooks** on GitHub with a public HTTPS
+address and a webhook secret.
 
 ## 4. Webex messages (optional)
 
