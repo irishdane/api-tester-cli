@@ -45,6 +45,7 @@ SAMPLE_ENDPOINTS = [
     ("GET", "https://api.open-meteo.com/v1/forecast?latitude=14.6&longitude=121.0&current_weather=true",
      "Weather (Manila)"),
     ("GET", "https://api.github.com/repos/python/cpython", "GitHub REST API"),
+    ("GET", "https://pokeapi.co/api/v2/pokemon/pikachu", "Large JSON response"),
     ("GET", "https://expired.badssl.com/", "SSL error"),
 ]
 
