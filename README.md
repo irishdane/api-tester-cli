@@ -111,7 +111,7 @@ The tests mock every HTTP call, so they run offline in about a second.
 ## Team workflow
 
 - **Branches:** `main` (release), `develop` (integration) and `feature/<story-id>-<name>`
-- **Pull requests:** every PR into `develop` needs 1 approving review and a green Jenkins build
+- **Pull requests:** changes go into `develop` through pull requests, and `main` requires 1 approving review
 - **Board:** user stories are tracked on GitHub Projects (Backlog → To Do → In Progress → In Review → Done)
 
 ## Team
