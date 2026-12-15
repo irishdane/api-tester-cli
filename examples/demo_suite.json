@@ -1,0 +1,28 @@
+{
+  "name": "JSONPlaceholder checks",
+  "base_url": "https://jsonplaceholder.typicode.com",
+  "tests": [
+    {
+      "name": "Get one post",
+      "path": "/posts/1",
+      "expect": {"status": 200, "format": "json", "max_ms": 5000, "has": ["title", "body"], "equals": {"id": 1}}
+    },
+    {
+      "name": "User has a city",
+      "path": "/users/1",
+      "expect": {"status": 200, "has": ["email", "address.city"]}
+    },
+    {
+      "name": "Create a post",
+      "method": "POST",
+      "path": "/posts",
+      "body": {"title": "DEVASC", "userId": 1},
+      "expect": {"status": 201, "equals": {"title": "DEVASC"}}
+    },
+    {
+      "name": "Missing post returns 404",
+      "path": "/posts/99999",
+      "expect": {"status": 404}
+    }
+  ]
+}
