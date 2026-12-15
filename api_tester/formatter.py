@@ -30,6 +30,13 @@ STATUS_COLOR = {
 MAX_TEXT_CHARS = 5000
 
 
+def format_size(num_bytes: int) -> str:
+    """Show small sizes in bytes and larger ones in KB."""
+    if num_bytes < 1024:
+        return f"{num_bytes} bytes"
+    return f"{num_bytes / 1024:,.1f} KB"
+
+
 def status_text(response: ApiResponse, validation: ValidationResult) -> Text:
     if response.status_code is None:
         return Text("no response", style="red")
@@ -46,7 +53,7 @@ def summary_table(response: ApiResponse, parsed: Optional[ParsedBody], validatio
     table.add_row("Status", status_text(response, validation))
     table.add_row("Time", f"{response.elapsed_ms:.1f} ms")
     if response.ok:
-        table.add_row("Size", f"{response.size_bytes:,} bytes")
+        table.add_row("Size", format_size(response.size_bytes))
         table.add_row("Content-Type", Text(response.content_type or "(none)"))
         table.add_row("Body format", parsed.kind.upper() if parsed else "-")
     return table
