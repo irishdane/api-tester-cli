@@ -1,0 +1,66 @@
+import json
+import os
+import tempfile
+import unittest
+
+from api_tester.client import ApiResponse
+from api_tester.history import (MAX_HISTORY, export_response, load_history, mask_headers, mask_secret,
+                                save_entry)
+
+
+class TestMasking(unittest.TestCase):
+    def test_bearer_token_masked(self):
+        self.assertEqual(mask_secret("Bearer abcdef123456"), "Bearer abcd****")
+
+    def test_short_value_fully_masked(self):
+        self.assertEqual(mask_secret("abc"), "****")
+
+    def test_only_secret_headers_masked(self):
+        masked = mask_headers({"Authorization": "Bearer supersecret", "Accept": "application/json",
+                               "X-API-Key": "key-123456"})
+        self.assertNotIn("supersecret", masked["Authorization"])
+        self.assertEqual(masked["Accept"], "application/json")
+        self.assertEqual(masked["X-API-Key"], "key-****")
+
+
+class TestHistoryFile(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "history.json")
+        self.response = ApiResponse(method="GET", url="https://example.com", ok=True, status_code=200,
+                                    body='{"a": 1}', elapsed_ms=12.5)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_save_and_load(self):
+        save_entry(self.response, {"Authorization": "Bearer secret-token"}, "PASS", path=self.path)
+        history = load_history(self.path)
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["status"], 200)
+        self.assertEqual(history[0]["verdict"], "PASS")
+        with open(self.path, encoding="utf-8") as fh:
+            self.assertNotIn("secret-token", fh.read())
+
+    def test_history_is_capped(self):
+        for _ in range(MAX_HISTORY + 5):
+            save_entry(self.response, path=self.path)
+        self.assertEqual(len(load_history(self.path)), MAX_HISTORY)
+
+    def test_missing_or_corrupt_file_gives_empty_history(self):
+        self.assertEqual(load_history(self.path), [])
+        with open(self.path, "w", encoding="utf-8") as fh:
+            fh.write("not json")
+        self.assertEqual(load_history(self.path), [])
+
+    def test_export_response(self):
+        out = os.path.join(self.tmp.name, "out.json")
+        export_response(self.response, out)
+        with open(out, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertEqual(data["status"], 200)
+        self.assertEqual(data["body"], '{"a": 1}')
+
+
+if __name__ == "__main__":
+    unittest.main()
