@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from rich.console import Console
 
-from api_tester.cli import build_headers, parse_header, parse_json_body, resolve_method_url, run_request
+from api_tester.cli import (build_headers, env_token, parse_header, parse_json_body, resolve_method_url,
+                            run_request)
 from api_tester.client import ApiResponse
 from api_tester.validator import FAIL, PASS
 
@@ -36,6 +37,21 @@ class TestHelpers(unittest.TestCase):
     def test_url_only_means_get(self):
         self.assertEqual(resolve_method_url("https://x.com", None), ("GET", "https://x.com"))
         self.assertEqual(resolve_method_url("post", "https://x.com"), ("POST", "https://x.com"))
+
+
+class TestEnvToken(unittest.TestCase):
+    ENV = {"API_TESTER_TOKEN": "abc", "API_TESTER_TOKEN_HOST": "api.github.com"}
+
+    def test_sent_only_to_its_own_host_over_https(self):
+        with patch.dict(os.environ, self.ENV):
+            self.assertEqual(env_token("https://api.github.com/user"), "abc")
+            self.assertIsNone(env_token("http://api.github.com/user"))
+            self.assertIsNone(env_token("https://example.com"))
+            self.assertIsNone(env_token("https://api.github.com.evil.com"))
+
+    def test_not_sent_without_a_host(self):
+        with patch.dict(os.environ, {"API_TESTER_TOKEN": "abc", "API_TESTER_TOKEN_HOST": ""}):
+            self.assertIsNone(env_token("https://api.github.com/user"))
 
 
 class TestRunRequest(unittest.TestCase):

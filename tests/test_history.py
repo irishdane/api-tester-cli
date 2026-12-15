@@ -5,7 +5,7 @@ import unittest
 
 from api_tester.client import ApiResponse
 from api_tester.history import (MAX_HISTORY, export_response, load_history, mask_headers, mask_secret,
-                                save_entry)
+                                mask_url, save_entry)
 
 
 class TestMasking(unittest.TestCase):
@@ -21,6 +21,19 @@ class TestMasking(unittest.TestCase):
         self.assertNotIn("supersecret", masked["Authorization"])
         self.assertEqual(masked["Accept"], "application/json")
         self.assertEqual(masked["X-API-Key"], "key-****")
+
+
+class TestMaskUrl(unittest.TestCase):
+    def test_secret_parameter_masked_and_others_kept(self):
+        self.assertEqual(mask_url("https://x.com/a?city=Manila&api_key=abc123&Token=z"),
+                         "https://x.com/a?city=Manila&api_key=****&Token=****")
+
+    def test_login_in_url_masked(self):
+        self.assertEqual(mask_url("https://user:pass@x.com/a"), "https://****@x.com/a")
+
+    def test_normal_url_unchanged(self):
+        url = "https://x.com:8443/a?q=1&flag#top"
+        self.assertEqual(mask_url(url), url)
 
 
 class TestHistoryFile(unittest.TestCase):
@@ -41,6 +54,16 @@ class TestHistoryFile(unittest.TestCase):
         self.assertEqual(history[0]["verdict"], "PASS")
         with open(self.path, encoding="utf-8") as fh:
             self.assertNotIn("secret-token", fh.read())
+
+    def test_url_secret_not_written_to_history_or_export(self):
+        self.response.url = "https://example.com/?api_key=topsecret"
+        self.response.error = f"Request failed: {self.response.url}"
+        out = os.path.join(self.tmp.name, "out.json")
+        save_entry(self.response, path=self.path)
+        export_response(self.response, out)
+        for path in (self.path, out):
+            with open(path, encoding="utf-8") as fh:
+                self.assertNotIn("topsecret", fh.read())
 
     def test_history_is_capped(self):
         for _ in range(MAX_HISTORY + 5):
